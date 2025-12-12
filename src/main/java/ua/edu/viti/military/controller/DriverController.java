@@ -27,11 +27,7 @@ public class DriverController {
         return ResponseEntity.ok(driverService.getAll());
     }
 
-    @GetMapping("/{id}")
-    @Operation(summary = "Отримати водія за ID")
-    public ResponseEntity<DriverResponseDTO> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(driverService.getById(id));
-    }
+    @GetMapping
 
     @PostMapping
     @Operation(summary = "Створити водія")
