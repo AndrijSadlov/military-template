@@ -30,6 +30,20 @@ public class VehicleController {
         VehicleResponseDTO created = vehicleService.create(dto);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
+    @PutMapping("/{id}")
+    @Operation(summary = "Оновити дані про транспорт")
+    public ResponseEntity<VehicleResponseDTO> update(@PathVariable Long id, @Valid @RequestBody VehicleCreateDTO dto) {
+        log.info("REST request to update vehicle ID: {}", id);
+        return ResponseEntity.ok(vehicleService.update(id, dto));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Видалити транспорт")
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
+        log.info("REST request to delete vehicle ID: {}", id);
+        vehicleService.delete(id);
+        return ResponseEntity.noContent().build(); // Повертає 204 No Content
+    }
 
     @GetMapping("/{id}")
     @Operation(summary = "Отримати транспорт за ID")

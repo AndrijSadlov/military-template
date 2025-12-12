@@ -94,7 +94,51 @@ public class VehicleService {
                 .map(this::toResponseDTO)
                 .collect(Collectors.toList());
     }
+    // --- UPDATE (Оновлення) ---
+    @Transactional
+    public VehicleResponseDTO update(Long id, VehicleCreateDTO dto) {
+        // 1. Шукаємо машину
+        Vehicle vehicle = vehicleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Транспорт з ID " + id + " не знайдено"));
 
+        // 2. Оновлюємо поля
+        vehicle.setModel(dto.getModel());
+        vehicle.setRegistrationNumber(dto.getRegistrationNumber());
+        vehicle.setMileage(dto.getMileage());
+        vehicle.setFuelType(dto.getFuelType());
+        vehicle.setStatus(dto.getStatus());
+        vehicle.setMaintenanceIntervalKm(dto.getMaintenanceIntervalKm());
+        // ... тут можна оновити інші поля (engineNumber, chassisNumber тощо)
+
+        // 3. Оновлюємо категорію, якщо змінилася
+        if (!vehicle.getCategory().getId().equals(dto.getCategoryId())) {
+            VehicleCategory category = categoryRepository.findById(dto.getCategoryId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Категорію не знайдено"));
+            vehicle.setCategory(category);
+        }
+
+        // 4. Оновлюємо водія
+        if (dto.getDriverId() != null) {
+            Driver driver = driverRepository.findById(dto.getDriverId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Водія не знайдено"));
+            vehicle.setDriver(driver);
+        } else {
+            vehicle.setDriver(null); // Якщо передали null, відкріплюємо водія
+        }
+
+        // 5. Зберігаємо
+        Vehicle updated = vehicleRepository.save(vehicle);
+        return toResponseDTO(updated);
+    }
+
+    // --- DELETE (Видалення) ---
+    @Transactional
+    public void delete(Long id) {
+        if (!vehicleRepository.existsById(id)) {
+            throw new ResourceNotFoundException("Транспорт з ID " + id + " не знайдено");
+        }
+        vehicleRepository.deleteById(id);
+    }
     // --- MAPPING METHOD (Entity -> ResponseDTO) ---
     private VehicleResponseDTO toResponseDTO(Vehicle vehicle) {
         VehicleResponseDTO response = new VehicleResponseDTO();
