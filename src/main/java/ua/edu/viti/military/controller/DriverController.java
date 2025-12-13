@@ -27,9 +27,13 @@ public class DriverController {
         return ResponseEntity.ok(driverService.getAll());
     }
 
-    @GetMapping
+    @GetMapping("/{id}")
+    @Operation(summary = "Отримати водія за ID")
+    public ResponseEntity<DriverResponseDTO> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(driverService.getById(id));
+    }
 
-    @PostMapping
+    @PostMapping // <--- ТУТ БУЛА ПОМИЛКА (має бути PostMapping)
     @Operation(summary = "Створити водія")
     public ResponseEntity<DriverResponseDTO> create(@Valid @RequestBody DriverCreateDTO dto) {
         return ResponseEntity.status(HttpStatus.CREATED).body(driverService.create(dto));

@@ -4,28 +4,36 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: military-db
-    restart: unless-stopped
+    ports:
+      - "5432:5432"
     environment:
       POSTGRES_DB: military_db
       POSTGRES_USER: military_user
       POSTGRES_PASSWORD: military_pass
-      PGDATA: /var/lib/postgresql/data/pgdata
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./init-db:/docker-entrypoint-initdb.d
+    networks:
+      - military-network
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U military_user -d military_db"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # === НОВИЙ БЛОК: REDIS ===
+  redis:
+    image: redis:7-alpine
+    container_name: military-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
     networks:
       - military-network
 
 volumes:
   postgres_data:
-    driver: local
+  redis_data: # <--- Не забудь додати цей volume
 
 networks:
   military-network:

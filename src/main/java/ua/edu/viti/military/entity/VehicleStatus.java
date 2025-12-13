@@ -1,8 +1,9 @@
 package ua.edu.viti.military.entity;
 
 public enum VehicleStatus {
-    OPERATIONAL,      // Справний
-    IN_MAINTENANCE,   // На ТО
-    OUT_OF_SERVICE,   // Несправний
-    WRITTEN_OFF       // Списаний
+    OPERATIONAL,        // Справна
+    MAINTENANCE_NEEDED, // Потребує ремонту
+    IN_USE,             // Використовується (видана)
+    IN_STOCK,           // На складі (доступна для видачі)
+    WRITTEN_OFF         // Списана
 }
