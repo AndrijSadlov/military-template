@@ -27,7 +27,7 @@ public class SupplyMovementController {
             @RequestParam(required = false) String notes) {
 
         movementService.issueVehicle(vehicleId, recipient, unit, notes);
-        return ResponseEntity.ok("Техніку успішно видано!");
+        return ResponseEntity.ok("Техніку успішно видано");
     }
 
     @PostMapping("/return/{vehicleId}")
@@ -37,12 +37,12 @@ public class SupplyMovementController {
             @RequestParam(required = false) String notes) {
 
         movementService.returnVehicle(vehicleId, notes);
-        return ResponseEntity.ok("Техніку успішно повернуто на склад!");
+        return ResponseEntity.ok("Техніку успішно повернуто");
     }
 
     @GetMapping("/history/{vehicleId}")
     @Operation(summary = "Отримати історію конкретної машини")
     public ResponseEntity<List<SupplyMovement>> getHistory(@PathVariable Long vehicleId) {
-        return ResponseEntity.ok(movementService.getHistory(vehicleId));
+        return ResponseEntity.ok(movementService.getHistoryByVehicle(vehicleId));
     }
 }

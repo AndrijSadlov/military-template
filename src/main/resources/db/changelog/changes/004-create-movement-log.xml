@@ -3,7 +3,7 @@
         xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
-    http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+        http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.6.xsd">
 
     <changeSet id="004-create-supply-movements" author="Sadlov">
         <createTable tableName="supply_movements">
@@ -13,24 +13,23 @@
             <column name="vehicle_id" type="BIGINT">
                 <constraints nullable="false"/>
             </column>
-            <column name="type" type="VARCHAR(20)">
+
+            <column name="type" type="VARCHAR(50)">
                 <constraints nullable="false"/>
             </column>
-            <column name="quantity" type="INTEGER">
+            <column name="movement_date" type="DATETIME">
                 <constraints nullable="false"/>
             </column>
-            <column name="recipient_name" type="VARCHAR(100)"/>
-            <column name="recipient_unit" type="VARCHAR(50)"/>
-            <column name="notes" type="VARCHAR(500)"/>
-            <column name="performed_by" type="VARCHAR(100)"/>
-            <column name="performed_at" type="TIMESTAMP" defaultValueComputed="CURRENT_TIMESTAMP">
-                <constraints nullable="false"/>
-            </column>
-            <column name="version" type="BIGINT" defaultValueNumeric="0"/>
+            <column name="recipient" type="VARCHAR(255)"/>
+            <column name="unit" type="VARCHAR(255)"/>
+            <column name="notes" type="VARCHAR(1000)"/>
         </createTable>
 
-        <addForeignKeyConstraint baseTableName="supply_movements" baseColumnNames="vehicle_id"
-                                 referencedTableName="vehicles" referencedColumnNames="id"
-                                 constraintName="fk_movements_vehicle"/>
+        <addForeignKeyConstraint baseColumnNames="vehicle_id"
+                                 baseTableName="supply_movements"
+                                 constraintName="fk_movements_vehicle"
+                                 referencedColumnNames="id"
+                                 referencedTableName="vehicles"/>
     </changeSet>
+
 </databaseChangeLog>

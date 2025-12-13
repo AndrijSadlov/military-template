@@ -2,6 +2,8 @@ package ua.edu.viti.military.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,9 +11,11 @@ import ua.edu.viti.military.entity.MovementType;
 import ua.edu.viti.military.entity.SupplyMovement;
 import ua.edu.viti.military.entity.Vehicle;
 import ua.edu.viti.military.entity.VehicleStatus;
-import ua.edu.viti.military.exception.ResourceNotFoundException;
+import ua.edu.viti.military.event.VehicleIssuedEvent;
 import ua.edu.viti.military.repository.SupplyMovementRepository;
 import ua.edu.viti.military.repository.VehicleRepository;
+// ✅ Тепер цей імпорт спрацює, бо ти створив файл MetricsService.java
+import ua.edu.viti.military.service.MetricsService;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,71 +23,97 @@ import java.util.List;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@Transactional(readOnly = true)
 public class SupplyMovementService {
 
     private final SupplyMovementRepository movementRepository;
     private final VehicleRepository vehicleRepository;
 
+    // ✅ Додаткові сервіси для Етапу 6 та 7
+    private final ApplicationEventPublisher eventPublisher;
+    private final MetricsService metricsService;
+
     /**
-     * Видача техніки (ISSUE)
-     * Рівень ізоляції REPEATABLE_READ для надійності
+     * Видати техніку (ISSUE)
      */
-    @Transactional(isolation = Isolation.REPEATABLE_READ, rollbackFor = Exception.class)
-    public void issueVehicle(Long vehicleId, String recipientName, String unit, String notes) {
-        log.info("Видача техніки ID: {} для {}", vehicleId, recipientName);
+    @Transactional(isolation = Isolation.REPEATABLE_READ)
+    public void issueVehicle(Long vehicleId, String recipient, String unit, String notes) {
+        log.info("Видача техніки ID: {} отримувачу: {}", vehicleId, recipient);
 
-        // 1. Знайти машину
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
-                .orElseThrow(() -> new ResourceNotFoundException("Транспорт не знайдено"));
+                .orElseThrow(() -> new RuntimeException("Техніку не знайдено"));
 
-        // 2. Перевірити, чи вона доступна
-        if (vehicle.getStatus() != VehicleStatus.OPERATIONAL && vehicle.getStatus() != VehicleStatus.IN_STOCK) {
-            throw new IllegalStateException("Ця техніка не готова до видачі (Статус: " + vehicle.getStatus() + ")");
+        if (vehicle.getStatus() != VehicleStatus.IN_POOL && vehicle.getStatus() != VehicleStatus.OPERATIONAL) {
+            throw new RuntimeException("Техніка не доступна для видачі (Статус: " + vehicle.getStatus() + ")");
         }
 
-        // 3. Змінити статус машини
-        vehicle.setStatus(VehicleStatus.IN_USE);
+        vehicle.setStatus(VehicleStatus.ACTIVE);
         vehicleRepository.save(vehicle);
 
-        // 4. Записати в журнал
-        createLog(vehicle, MovementType.ISSUE, recipientName, unit, notes);
+        SupplyMovement movement = new SupplyMovement();
+        movement.setVehicle(vehicle);
+        movement.setType(MovementType.ISSUE);
+        movement.setMovementDate(LocalDateTime.now());
+        movement.setRecipient(recipient);
+        movement.setUnit(unit);
+        movement.setNotes(notes);
+
+        movementRepository.save(movement);
+
+        // ✅ Метрики (тепер не буде червоним)
+        metricsService.incrementIssuedCounter();
+
+        // ✅ Події (тепер не буде червоним)
+        String currentUser = getCurrentUsername();
+        eventPublisher.publishEvent(new VehicleIssuedEvent(
+                this,
+                vehicle.getId(),
+                vehicle.getRegistrationNumber(),
+                recipient,
+                currentUser
+        ));
+
+        log.info("Подію видачі опубліковано для авто {}", vehicle.getRegistrationNumber());
     }
 
     /**
-     * Повернення техніки (RETURN)
+     * Повернути техніку (RETURN)
      */
     @Transactional(isolation = Isolation.REPEATABLE_READ)
     public void returnVehicle(Long vehicleId, String notes) {
         log.info("Повернення техніки ID: {}", vehicleId);
 
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
-                .orElseThrow(() -> new ResourceNotFoundException("Транспорт не знайдено"));
+                .orElseThrow(() -> new RuntimeException("Техніку не знайдено"));
 
-        vehicle.setStatus(VehicleStatus.OPERATIONAL);
+        if (vehicle.getStatus() != VehicleStatus.ACTIVE) {
+            throw new RuntimeException("Техніка не була видана або вже повернута");
+        }
+
+        vehicle.setStatus(VehicleStatus.IN_POOL);
         vehicleRepository.save(vehicle);
 
-        createLog(vehicle, MovementType.RETURN, null, null, notes);
+        SupplyMovement movement = new SupplyMovement();
+        movement.setVehicle(vehicle);
+        movement.setType(MovementType.RETURN);
+        movement.setMovementDate(LocalDateTime.now());
+        movement.setNotes(notes);
+
+        movementRepository.save(movement);
     }
 
     /**
-     * Отримати історію машини
+     * Отримати історію руху конкретної машини
      */
-    public List<SupplyMovement> getHistory(Long vehicleId) {
-        return movementRepository.findByVehicleIdOrderByPerformedAtDesc(vehicleId);
+    public List<SupplyMovement> getHistoryByVehicle(Long vehicleId) {
+        return movementRepository.findByVehicleIdOrderByMovementDateDesc(vehicleId);
     }
 
-    // Допоміжний метод для створення запису
-    private void createLog(Vehicle vehicle, MovementType type, String recipient, String unit, String notes) {
-        SupplyMovement movement = new SupplyMovement();
-        movement.setVehicle(vehicle);
-        movement.setType(type);
-        movement.setQuantity(1);
-        movement.setRecipientName(recipient);
-        movement.setRecipientUnit(unit);
-        movement.setNotes(notes);
-        movement.setPerformedBy("admin"); // Поки що хардкод, пізніше візьмемо з Security
-        movement.setPerformedAt(LocalDateTime.now());
-        movementRepository.save(movement);
+    // Допоміжний метод для отримання юзера
+    private String getCurrentUsername() {
+        try {
+            return SecurityContextHolder.getContext().getAuthentication().getName();
+        } catch (Exception e) {
+            return "system";
+        }
     }
 }

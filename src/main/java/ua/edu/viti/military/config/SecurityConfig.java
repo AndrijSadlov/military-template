@@ -30,24 +30,25 @@ public class SecurityConfig {
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-        System.out.println(">>> SECURITY CONFIG: STRICT MODE (LOCKED) <<<");
-
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
-                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
+                .cors(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // 1. Відкрито для всіх (Вхід, Реєстрація, Документація)
+                        // Публічні ендпоінти (логін, свагер)
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**", "/swagger-ui.html").permitAll()
 
-                        // 2. ВСЕ ІНШЕ - ТІЛЬКИ З ТОКЕНОМ (Обов'язкова авторизація)
-                        .anyRequest().authenticated()
-                );
+                        // === ДОДАЙ ЦЕЙ РЯДОК: ===
+                        .requestMatchers("/api/movements/**").authenticated()
+                        // ========================
 
-        http.authenticationProvider(authenticationProvider());
-        http.addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                        // Усі інші запити вимагають авторизації
+                        .anyRequest().authenticated()
+                )
+                .authenticationProvider(authenticationProvider())
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
     }
